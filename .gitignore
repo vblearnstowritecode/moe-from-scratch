@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+data_smoke/
+data_fineweb_edu/
+*.bin
+ROADMAP.md

@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Day 12: Mixture-of-Experts Race on FineWeb-Edu</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --panel: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --dense: #64748b;
+    --broken: #dc2626;
+    --modern: #059669;
+    --accent: #2563eb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 20px 60px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+  }
+  .container { max-width: 1020px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: -0.02em; }
+  .subtitle { color: var(--muted); margin: 0 0 24px; font-size: 15px; }
+  .badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: #eff6ff;
+    color: var(--accent);
+    margin-right: 6px;
+  }
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+    margin-bottom: 26px;
+  }
+  .kpi {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .kpi-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; }
+  .kpi-value { font-size: 26px; font-weight: 700; margin: 4px 0 2px; }
+  .kpi-sub { font-size: 13px; color: var(--muted); }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px 22px;
+    margin-bottom: 22px;
+  }
+  .card h2 { margin: 0 0 6px; font-size: 18px; }
+  .card p.desc { margin: 0 0 16px; font-size: 14px; color: var(--muted); }
+  .legend { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 12px; font-size: 13px; font-weight: 600; }
+  .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 16px;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    padding: 10px 14px;
+    border-radius: 10px;
+  }
+  .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+  .slider-tag { font-weight: 700; font-size: 14px; min-width: 170px; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 760px) { .two-col { grid-template-columns: 1fr; } }
+  .sub-panel {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .sub-panel h3 { margin: 0 0 4px; font-size: 15px; }
+  .sub-meta { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; font-size: 13px; }
+  .bar-label { width: 66px; color: var(--muted); font-weight: 600; }
+  .bar-track {
+    flex: 1;
+    height: 18px;
+    background: #f1f5f9;
+    border-radius: 5px;
+    position: relative;
+    overflow: hidden;
+  }
+  .bar-ideal {
+    position: absolute;
+    left: 50%; /* 12.5% on a 0..25% scale */
+    top: 0; bottom: 0;
+    width: 2px;
+    background: #0f172a;
+    opacity: 0.35;
+    z-index: 2;
+  }
+  .bar-fill { height: 100%; border-radius: 5px; transition: width 0.25s ease; }
+  .bar-val { width: 46px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; background: #ffffff; border-radius: 10px; overflow: hidden; }
+  th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { background: #f1f5f9; font-size: 12px; text-transform: uppercase; color: var(--muted); }
+  .samples { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+  .sample-box {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    font-size: 13.5px;
+  }
+  .sample-box strong { display: block; margin-bottom: 6px; }
+  .prompt-hi { background: #eff6ff; color: #1d4ed8; padding: 1px 4px; border-radius: 4px; font-weight: 600; }
+  svg { width: 100%; height: auto; display: block; background: #ffffff; border: 1px solid var(--border); border-radius: 10px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div>
+    <span class="badge">Day 12</span>
+    <span class="badge">FineWeb-Edu (sample-10BT)</span>
+    <span class="badge">DeepSeekMoE / Gemma-4 Style</span>
+    <span class="badge">Tesla T4 · 0.33 CU</span>
+  </div>
+  <h1>Dense vs. Broken MoE vs. Modern MoE</h1>
+  <p class="subtitle">Three models trained from random weights on the exact same 12M FineWeb-Edu tokens with identical active parameters (~16.3M per token).</p>
+
+  <div class="kpis">
+    <div class="kpi">
+      <div class="kpi-label">Winner (Unseen Val PPL)</div>
+      <div class="kpi-value" style="color: var(--modern);">306.6</div>
+      <div class="kpi-sub">Modern MoE beats Dense (323.0) &amp; Broken MoE (315.8)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Sample Efficiency</div>
+      <div class="kpi-value" style="color: var(--accent);">~18% Faster</div>
+      <div class="kpi-sub">Modern MoE hit Dense's 12M-token loss at 9.8M tokens</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Broken MoE Imbalance</div>
+      <div class="kpi-value" style="color: var(--broken);">2.2% – 23.4%</div>
+      <div class="kpi-sub">Expert #7 starved (>10× less work than Expert #5)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Modern MoE Balance</div>
+      <div class="kpi-value" style="color: var(--modern);">11.7% – 13.7%</div>
+      <div class="kpi-sub">aux_loss = 1.01 (near textbook ideal 1.00)</div>
+    </div>
+  </div>
+
+  <!-- Chart 1: Validation Loss Race -->
+  <div class="card">
+    <h2>1. Unseen FineWeb-Edu Validation Loss (Steps 150 → 1,465)</h2>
+    <p class="desc">Lower is better. All three models started at identical random loss (~10.87). Notice how Modern MoE stays strictly below Dense at every single checkpoint.</p>
+    <div class="legend">
+      <span><span class="dot" style="background: var(--dense);"></span>Dense Baseline (16.3M total / 16.3M active)</span>
+      <span><span class="dot" style="background: var(--broken);"></span>Broken MoE — No Tax (21.0M total / 16.3M active)</span>
+      <span><span class="dot" style="background: var(--modern);"></span>Modern MoE — Shared + Tax (21.0M total / 16.3M active)</span>
+    </div>
+    <svg id="lossChart" viewBox="0 0 920 320"></svg>
+  </div>
+
+  <!-- Chart 2: Interactive Expert Load Timeline -->
+  <div class="card">
+    <h2>2. Watch Expert Collapse Happen Live (Scrub Training Steps)</h2>
+    <p class="desc">Drag the slider to watch how the router distributes tokens across Experts #0–#7. The vertical dark line marks the fair 12.5% target.</p>
+    <div class="slider-row">
+      <span class="slider-tag" id="stepLabel">Step 1,465 (12.00M tokens)</span>
+      <input type="range" id="stepSlider" min="0" max="10" value="10" />
+    </div>
+    <div class="two-col">
+      <div class="sub-panel">
+        <h3 style="color: var(--broken);">Broken MoE (Imbalance Tax = 0)</h3>
+        <div class="sub-meta" id="brokenMeta">aux_loss: 1.65</div>
+        <div id="brokenBars"></div>
+      </div>
+      <div class="sub-panel">
+        <h3 style="color: var(--modern);">Modern MoE (Imbalance Tax = 0.02)</h3>
+        <div class="sub-meta" id="modernMeta">aux_loss: 1.01</div>
+        <div id="modernBars"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Table: Full Summary -->
+  <div class="card">
+    <h2>3. Head-to-Head Scorecard (Same Active FLOPs, Same 12M Tokens)</h2>
+    <p class="desc">Notice the real-world hardware lesson too: our naive Python expert loop ran ~21% slower on T4 than Dense despite identical active FLOPs — the exact reason labs write fused grouped-GEMM GPU kernels.</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Model</th>
+          <th>Total Params</th>
+          <th>Active Params</th>
+          <th>Final Val Loss</th>
+          <th>Unseen PPL</th>
+          <th>Expert Load Range</th>
+          <th>Speed (T4)</th>
+          <th>Peak VRAM</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Dense Baseline</strong></td>
+          <td>16.28M</td>
+          <td>16.28M</td>
+          <td>5.7777</td>
+          <td>323.0</td>
+          <td>N/A (100% dense)</td>
+          <td>49.5k tok/s</td>
+          <td>5.30 GB</td>
+        </tr>
+        <tr>
+          <td style="color: var(--broken);"><strong>Broken MoE (No Tax)</strong></td>
+          <td>21.00M</td>
+          <td>16.28M</td>
+          <td>5.7551</td>
+          <td>315.8</td>
+          <td><strong>2.2% – 23.4%</strong> (aux 1.65)</td>
+          <td>38.8k tok/s</td>
+          <td>5.54 GB</td>
+        </tr>
+        <tr style="background: #ecfdf5;">
+          <td style="color: var(--modern);"><strong>Modern MoE (Shared + Tax)</strong></td>
+          <td>21.00M</td>
+          <td>16.28M</td>
+          <td><strong>5.7256</strong></td>
+          <td><strong>306.6</strong></td>
+          <td><strong>11.7% – 13.7%</strong> (aux 1.01)</td>
+          <td>39.1k tok/s</td>
+          <td>5.54 GB</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Samples -->
+  <div class="card">
+    <h2>4. Sample Completions After 12M FineWeb-Edu Tokens</h2>
+    <p class="desc">Same prompt, same sampling seed. After only ~5 minutes from random noise, all three models write grammatical English — and Modern MoE leans into educational/science phrasing.</p>
+    <div class="samples">
+      <div class="sample-box">
+        <strong style="color: var(--dense);">Dense Baseline (PPL 323.0)</strong>
+        <span class="prompt-hi">The Earth revolves around the Sun because</span> the first the most important time is the same way that the world has a very easy way to ensure that you may be done to the same. The new number of the two species was one of the first known years. This has been
+      </div>
+      <div class="sample-box">
+        <strong style="color: var(--broken);">Broken MoE (PPL 315.8)</strong>
+        <span class="prompt-hi">The Earth revolves around the Sun because</span> the first the water is very very much more than that. It has a very easy way to create a large part of the world’s water. It is not a lot of the water. You can’t like the
+      </div>
+      <div class="sample-box">
+        <strong style="color: var(--modern);">Modern MoE (PPL 306.6)</strong>
+        <span class="prompt-hi">The Earth revolves around the Sun because</span> the U.S. Department of Sciences (G.D.F.P. Department of Energy) and the C. The most recent study on the National Academy of Technology and the University of the University of Medicine. The first
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STEPS = [0, 150, 300, 450, 600, 750, 900, 1050, 1200, 1350, 1465];
+const TOKENS_M = [0, 1.23, 2.46, 3.69, 4.92, 6.14, 7.37, 8.60, 9.83, 11.06, 12.00];
+
+const DENSE_LOSS =  [10.8719, 7.0892, 6.6224, 6.3483, 6.2215, 6.0551, 5.9507, 5.8991, 5.8271, 5.8040, 5.7777];
+const BROKEN_LOSS = [10.8716, 7.1142, 6.6087, 6.3311, 6.1997, 6.0462, 5.9368, 5.8799, 5.8057, 5.7812, 5.7551];
+const MODERN_LOSS = [10.8716, 7.0738, 6.5827, 6.3043, 6.1705, 6.0099, 5.9036, 5.8467, 5.7784, 5.7515, 5.7256];
+
+const BROKEN_AUX = [1.06, 1.85, 1.89, 1.85, 1.87, 1.79, 1.78, 1.71, 1.68, 1.66, 1.65];
+const MODERN_AUX = [1.06, 1.05, 1.02, 1.02, 1.02, 1.02, 1.01, 1.01, 1.01, 1.01, 1.01];
+
+const BROKEN_LOADS = [
+  [11.21, 9.41, 19.69, 15.13, 13.55, 9.68, 11.41, 9.92],
+  [1.88, 11.85, 17.15, 17.95, 15.63, 21.06, 8.43, 6.06],
+  [5.79, 9.19, 15.35, 20.03, 14.34, 23.32, 9.73, 2.25],
+  [9.64, 6.12, 16.30, 20.17, 11.20, 24.16, 9.87, 2.53],
+  [10.34, 6.52, 14.81, 20.45, 10.86, 23.83, 10.38, 2.82],
+  [11.15, 6.94, 16.34, 21.15, 9.85, 23.36, 8.93, 2.27],
+  [10.78, 6.53, 15.96, 21.20, 9.75, 23.80, 9.52, 2.46],
+  [11.15, 6.98, 15.78, 20.61, 9.49, 23.88, 9.68, 2.45],
+  [11.32, 8.15, 15.43, 20.62, 9.41, 23.61, 9.36, 2.10],
+  [12.00, 7.55, 15.08, 20.89, 9.62, 23.14, 9.49, 2.23],
+  [11.33, 7.85, 15.22, 21.02, 9.51, 23.42, 9.50, 2.15]
+];
+
+const MODERN_LOADS = [
+  [11.21, 9.41, 19.69, 15.13, 13.55, 9.68, 11.41, 9.92],
+  [9.68, 14.11, 6.92, 13.81, 18.34, 10.21, 11.96, 14.97],
+  [13.33, 12.04, 11.81, 12.78, 12.54, 12.08, 13.05, 12.36],
+  [14.91, 11.99, 12.52, 11.67, 11.98, 13.10, 11.26, 12.57],
+  [13.12, 13.75, 13.68, 11.47, 12.43, 11.63, 12.06, 11.87],
+  [12.92, 12.59, 13.53, 12.34, 11.36, 12.08, 12.68, 12.50],
+  [12.49, 12.32, 13.86, 10.69, 12.19, 13.73, 12.79, 11.93],
+  [12.48, 12.55, 13.54, 11.75, 11.99, 13.13, 12.35, 12.21],
+  [12.77, 12.65, 13.52, 11.46, 12.41, 12.76, 12.65, 11.78],
+  [12.59, 12.54, 13.85, 11.42, 12.09, 12.97, 12.83, 11.69],
+  [12.34, 12.64, 13.73, 11.73, 12.34, 12.83, 12.64, 11.76]
+];
+
+function drawLossChart() {
+  const svg = document.getElementById("lossChart");
+  const W = 920, H = 320, padL = 62, padR = 26, padT = 22, padB = 42;
+  // Plot steps 150..1465 so the separation between 5.7 and 7.2 is crystal clear
+  const idxs = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const minY = 5.65, maxY = 7.20;
+  const minX = 1.23, maxX = 12.0;
+
+  const xPos = v => padL + ((v - minX) / (maxX - minX)) * (W - padL - padR);
+  const yPos = v => padT + ((maxY - v) / (maxY - minY)) * (H - padT - padB);
+
+  let html = "";
+  // Horizontal grid lines
+  for (let y = 5.75; y <= 7.25; y += 0.25) {
+    const py = yPos(y);
+    if (py < padT || py > H - padB) continue;
+    html += `<line x1="${padL}" y1="${py}" x2="${W - padR}" y2="${py}" stroke="#e2e8f0" stroke-width="1"/>`;
+    html += `<text x="${padL - 10}" y="${py + 4}" text-anchor="end" font-size="11" fill="#64748b">${y.toFixed(2)}</text>`;
+  }
+  // X labels
+  for (const i of idxs) {
+    const px = xPos(TOKENS_M[i]);
+    html += `<text x="${px}" y="${H - 16}" text-anchor="middle" font-size="11" fill="#64748b">${TOKENS_M[i].toFixed(1)}M</text>`;
+  }
+  html += `<text x="${W / 2}" y="${H - 2}" text-anchor="middle" font-size="12" fill="#475569" font-weight="600">Training Tokens Seen (FineWeb-Edu)</text>`;
+
+  const series = [
+    { data: DENSE_LOSS, color: "#64748b", dash: "6,4" },
+    { data: BROKEN_LOSS, color: "#dc2626", dash: "" },
+    { data: MODERN_LOSS, color: "#059669", dash: "" },
+  ];
+
+  for (const s of series) {
+    const pts = idxs.map(i => `${xPos(TOKENS_M[i])},${yPos(s.data[i])}`).join(" ");
+    html += `<polyline fill="none" stroke="${s.color}" stroke-width="2.8" stroke-dasharray="${s.dash}" points="${pts}"/>`;
+    for (const i of idxs) {
+      const cx = xPos(TOKENS_M[i]), cy = yPos(s.data[i]);
+      html += `<circle cx="${cx}" cy="${cy}" r="4" fill="${s.color}" stroke="#ffffff" stroke-width="1.5"><title>${TOKENS_M[i]}M tok: loss ${s.data[i]}</title></circle>`;
+    }
+  }
+  svg.innerHTML = html;
+}
+
+function renderBars(containerId, loads, colorFn) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = loads.map((pct, i) => {
+    const w = Math.min(100, (pct / 25) * 100);
+    return `
+      <div class="bar-row">
+        <div class="bar-label">Expert #${i}</div>
+        <div class="bar-track">
+          <div class="bar-ideal" title="Fair 12.5% target"></div>
+          <div class="bar-fill" style="width:${w}%; background:${colorFn(pct)};"></div>
+        </div>
+        <div class="bar-val">${pct.toFixed(1)}%</div>
+      </div>`;
+  }).join("");
+}
+
+function updateStep(idx) {
+  document.getElementById("stepLabel").textContent =
+    `Step ${STEPS[idx].toLocaleString()} (${TOKENS_M[idx].toFixed(2)}M tokens)`;
+  document.getElementById("brokenMeta").textContent =
+    `aux_loss: ${BROKEN_AUX[idx].toFixed(2)} · Val Loss: ${BROKEN_LOSS[idx].toFixed(4)}`;
+  document.getElementById("modernMeta").textContent =
+    `aux_loss: ${MODERN_AUX[idx].toFixed(2)} · Val Loss: ${MODERN_LOSS[idx].toFixed(4)}`;
+
+  renderBars("brokenBars", BROKEN_LOADS[idx], pct => (pct > 18 || pct < 5) ? "#dc2626" : "#f97316");
+  renderBars("modernBars", MODERN_LOADS[idx], () => "#059669");
+}
+
+drawLossChart();
+updateStep(10);
+document.getElementById("stepSlider").addEventListener("input", e => updateStep(Number(e.target.value)));
+</script>
+</body>
+</html>
