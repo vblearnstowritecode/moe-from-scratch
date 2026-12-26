@@ -32,4 +32,4 @@ All three models used seed `42`, identical token order, and `16.28M` active para
 
 Want to set up the environment, run the unit tests, or reproduce the 3-way GPU race?
 
-👉 Read **[AGENT_REPLICATE.md](./AGENT_REPLICATE.md)**
+Read **[AGENT_REPLICATE.md](./AGENT_REPLICATE.md)**
